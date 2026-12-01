@@ -1,11 +1,10 @@
 ﻿# Ruang Pembelajaran Interaktif
 
-Laman statik untuk GitHub Pages. Fail `index.html` ialah halaman utama portal.
+Muat naik semua kandungan folder ini ke root repositori GitHub Pages.
 
-## Penerbitan
+- `index.html`: portal utama
+- `Ruang Pembelajaran Interaktif.html`: dashboard guru
+- `game-kampung-nombor.html`: game Kampung Ceria
+- `gemini-code-1796022158582.html`: game tambahan
 
-Muat naik kandungan folder ini ke root repositori GitHub. Kemudian buka **Settings → Pages**, pilih **Deploy from a branch**, pilih `main` dan folder `/(root)`, lalu simpan.
-
-## Privasi
-
-Game ini tidak menghantar rekod murid ke pelayan. Rekod PBD disimpan dalam storan pelayar pada peranti yang digunakan. Elakkan memasukkan maklumat pengenalan sensitif, dan pertimbangkan menggunakan kod/nama ringkas murid pada peranti bersama.
+Tiada dua fail `index.html`, supaya halaman utama portal tidak tertindih oleh fail game.
