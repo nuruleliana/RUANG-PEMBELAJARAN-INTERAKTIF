@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FIRE : HURUF KONSONAN</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background: radial-gradient(circle at center, #1b2735 0%, #090a0f 100%);
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            height: 600px;
+            background: #0d1321;
+            border-radius: 16px;
+            box-shadow: 0 0 35px rgba(0, 210, 255, 0.35);
+            overflow: hidden;
+            border: 3px solid #3a86ff;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+
+        /* Paparan Skor & Kesalahan (HUD) */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 14px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(13, 19, 33, 0.9);
+            border-bottom: 2px solid rgba(58, 134, 255, 0.4);
+            font-size: 1.15rem;
+            font-weight: bold;
+            z-index: 10;
+        }
+
+        .hud-box span {
+            color: #ffd166;
+            font-size: 1.35rem;
+        }
+
+        .mistake-box span {
+            color: #ef476f;
+        }
+
+        /* Skrin Menu & Game Over */
+        .overlay-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(9, 10, 15, 0.92);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 25px;
+            z-index: 20;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        h1 {
+            font-size: 2.6rem;
+            color: #00f5d4;
+            letter-spacing: 2px;
+            margin-bottom: 12px;
+            text-shadow: 0 0 15px rgba(0, 245, 212, 0.6);
+        }
+
+        p.subtitle {
+            font-size: 1.05rem;
+            margin-bottom: 25px;
+            max-width: 620px;
+            line-height: 1.6;
+            color: #d8e2dc;
+        }
+
+        .highlight-good { color: #06d6a0; font-weight: bold; }
+        .highlight-bad { color: #ef476f; font-weight: bold; }
+
+        /* Butang Pilihan Tahap */
+        .btn-group {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        button {
+            padding: 14px 28px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            color: #ffffff;
+        }
+
+        button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 18px rgba(0, 245, 212, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .btn-mudah { background-color: #06d6a0; color: #090a0f; }
+        .btn-sederhana { background-color: #ffd166; color: #090a0f; }
+        .btn-sukar { background-color: #ef476f; }
+        .btn-restart { background-color: #3a86ff; margin-top: 20px; }
+
+        /* Teks Maklum Balas Terapung */
+        #feedback-text {
+            position: absolute;
+            top: 68px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 1.45rem;
+            font-weight: bold;
+            pointer-events: none;
+            z-index: 15;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <!-- Paparan Skor & Kesalahan -->
+        <div id="hud" class="hidden">
+            <div class="hud-box">Skor: <span id="score-display">0</span></div>
+            <div class="hud-box">Tahap: <span id="level-display">Mudah</span></div>
+            <div class="hud-box mistake-box">Kesalahan Vokal: <span id="mistakes-display">0</span> / 5</div>
+        </div>
+
+        <!-- Teks Maklum Balas Pantas -->
+        <div id="feedback-text"></div>
+
+        <!-- Kanvas Permainan -->
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+        <!-- Skrin Mula (Pilih Tahap) -->
+        <div id="start-screen" class="overlay-screen">
+            <h1>FIRE : HURUF KONSONAN</h1>
+            <p class="subtitle">
+                Tembak <span class="highlight-good">Huruf Konsonan</span> untuk mendapat <span class="highlight-good">+500 mata</span>.<br>
+                Jangan tembak <span class="highlight-bad">Huruf Vokal (A, E, I, O, U)</span> atau anda kehilangan <span class="highlight-bad">-300 mata</span>!<br><br>
+                <strong>Kawalan:</strong> Kekunci Anak Panah <code>←</code> / <code>→</code> (atau Tetikus) untuk bergerak, dan <code>Spacebar</code> (atau Klik) untuk menembak.
+            </p>
+            <div class="btn-group">
+                <button class="btn-mudah" onclick="startGame('mudah')">Tahap Mudah</button>
+                <button class="btn-sederhana" onclick="startGame('sederhana')">Tahap Sederhana</button>
+                <button class="btn-sukar" onclick="startGame('sukar')">Tahap Sukar</button>
+            </div>
+        </div>
+
+        <!-- Skrin Game Over -->
+        <div id="gameover-screen" class="overlay-screen hidden">
+            <h1 style="color: #ef476f;">GAME OVER</h1>
+            <p class="subtitle" id="final-stats">Anda telah tertembak huruf vokal sebanyak 5 kali.</p>
+            <button class="btn-restart" onclick="resetToMenu()">Main Semula</button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. KONFIGURASI & PEMBOLEH UBAH UTAMA
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const VOWELS = ['A', 'E', 'I', 'O', 'U'];
+        const CONSONANTS = [
+            'B', 'C', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'M', 
+            'N', 'P', 'Q', 'R', 'S', 'T', 'V', 'W', 'X', 'Y', 'Z'
+        ];
+
+        // Tetapan kelajuan dan kekerapan kemunculan huruf mengikut tahap
+        const DIFFICULTY_SETTINGS = {
+            mudah: { label: 'Mudah', fallSpeed: 1.8, spawnInterval: 1900 },
+            sederhana: { label: 'Sederhana', fallSpeed: 3.2, spawnInterval: 1250 },
+            sukar: { label: 'Sukar', fallSpeed: 4.8, spawnInterval: 800 }
+        };
+
+        let currentDifficulty = DIFFICULTY_SETTINGS.mudah;
+        let score = 0;
+        let mistakes = 0;
+        const MAX_MISTAKES = 5;
+        let isGameRunning = false;
+        let lastSpawnTime = 0;
+        let lastFireTime = 0;
+        const FIRE_COOLDOWN = 220; // Milisaat antara setiap tembakan
+
+        let fallingLetters = [];
+        let bullets = [];
+        let particles = [];
+        let stars = [];
+        let animationFrameId;
+
+        // Objek Kapal Penembak Pemain
+        const player = {
+            width: 54,
+            height: 44,
+            x: canvas.width / 2 - 27,
+            y: canvas.height - 65,
+            speed: 8,
+            dx: 0
+        };
+
+        // Jana latar belakang bintang angkasa
+        for (let i = 0; i < 60; i++) {
+            stars.push({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                size: Math.random() * 2 + 1,
+                speed: Math.random() * 0.6 + 0.2
+            });
+        }
+
+        // ==========================================
+        // 2. AUDIO BAHASA MELAYU & KESAN BUNYI
+        // ==========================================
+        function speakMalay(text) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'ms-MY';
+                utterance.rate = 1.0;
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        // ==========================================
+        // 3. KAWALAN PEMAIN & MENEMBAK
+        // ==========================================
+        document.addEventListener('keydown', (e) => {
+            if (!isGameRunning) return;
+
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                player.dx = -player.speed;
+            } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                player.dx = player.speed;
+            } else if (e.code === 'Space') {
+                e.preventDefault();
+                fireBullet();
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (
+                e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' ||
+                e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D'
+            ) {
+                player.dx = 0;
+            }
+        });
+
+        // Kawalan tetikus (gerak & klik untuk tembak)
+        canvas.addEventListener('mousemove', (e) => {
+            if (!isGameRunning) return;
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const mouseX = (e.clientX - rect.left) * scaleX;
+            player.x = mouseX - player.width / 2;
+            clampPlayerPosition();
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (!isGameRunning) return;
+            fireBullet();
+        });
+
+        // Kawalan sentuhan telefon/tablet
+        canvas.addEventListener('touchstart', (e) => {
+            if (!isGameRunning) return;
+            e.preventDefault();
+            updateTouchPosition(e.touches[0]);
+            fireBullet();
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (!isGameRunning) return;
+            e.preventDefault();
+            updateTouchPosition(e.touches[0]);
+        }, { passive: false });
+
+        function updateTouchPosition(touch) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const touchX = (touch.clientX - rect.left) * scaleX;
+            player.x = touchX - player.width / 2;
+            clampPlayerPosition();
+        }
+
+        function clampPlayerPosition() {
+            if (player.x < 10) player.x = 10;
+            if (player.x + player.width > canvas.width - 10) {
+                player.x = canvas.width - player.width - 10;
+            }
+        }
+
+        function fireBullet() {
+            const now = performance.now();
+            if (now - lastFireTime < FIRE_COOLDOWN) return;
+            lastFireTime = now;
+
+            bullets.push({
+                x: player.x + player.width / 2 - 3,
+                y: player.y - 10,
+                width: 6,
+                height: 18,
+                speed: 11
+            });
+        }
+
+        // ==========================================
+        // 4. LOGIK PERMAINAN & PENJANAAN SASARAN
+        // ==========================================
+        function startGame(levelKey) {
+            currentDifficulty = DIFFICULTY_SETTINGS[levelKey];
+            score = 0;
+            mistakes = 0;
+            fallingLetters = [];
+            bullets = [];
+            particles = [];
+            isGameRunning = true;
+            lastSpawnTime = performance.now();
+
+            document.getElementById('level-display').textContent = currentDifficulty.label;
+            updateHUD();
+
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('gameover-screen').classList.add('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+
+            speakMalay(`Tahap ${currentDifficulty.label}. Tembak huruf konsonan!`);
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function spawnLetter() {
+            // 65% huruf konsonan, 35% huruf vokal
+            const isConsonant = Math.random() < 0.65;
+            const sourceArray = isConsonant ? CONSONANTS : VOWELS;
+            const char = sourceArray[Math.floor(Math.random() * sourceArray.length)];
+
+            const radius = 26;
+            const x = Math.random() * (canvas.width - radius * 2 - 40) + radius + 20;
+
+            fallingLetters.push({
+                char: char,
+                isConsonant: isConsonant,
+                x: x,
+                y: 55,
+                radius: radius,
+                speed: currentDifficulty.fallSpeed
+            });
+        }
+
+        function createExplosion(x, y, color) {
+            for (let i = 0; i < 16; i++) {
+                const angle = (Math.PI * 2 * i) / 16;
+                const speed = Math.random() * 4 + 2;
+                particles.push({
+                    x: x,
+                    y: y,
+                    dx: Math.cos(angle) * speed,
+                    dy: Math.sin(angle) * speed,
+                    radius: Math.random() * 4 + 2,
+                    color: color,
+                    alpha: 1
+                });
+            }
+        }
+
+        function showFeedback(text, color) {
+            const feedbackEl = document.getElementById('feedback-text');
+            feedbackEl.textContent = text;
+            feedbackEl.style.color = color;
+            setTimeout(() => {
+                if (feedbackEl.textContent === text) {
+                    feedbackEl.textContent = '';
+                }
+            }, 1000);
+        }
+
+        function updateHUD() {
+            document.getElementById('score-display').textContent = score;
+            document.getElementById('mistakes-display').textContent = mistakes;
+        }
+
+        function triggerGameOver() {
+            isGameRunning = false;
+            cancelAnimationFrame(animationFrameId);
+
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('gameover-screen').classList.remove('hidden');
+            document.getElementById('final-stats').innerHTML = 
+                `Anda telah tertembak huruf vokal sebanyak 5 kali.<br><br><strong style="font-size:1.4rem; color:#ffd166;">Skor Terkumpul: ${score} mata</strong>`;
+
+            speakMalay(`Permainan tamat. Skor terkumpul anda ialah ${score} mata.`);
+        }
+
+        function resetToMenu() {
+            document.getElementById('gameover-screen').classList.add('hidden');
+            document.getElementById('start-screen').classList.remove('hidden');
+        }
+
+        // ==========================================
+        // 5. GELUNG UTAMA (UPDATE & LUKIS)
+        // ==========================================
+        function drawPlayerShip() {
+            const cx = player.x + player.width / 2;
+            const topY = player.y;
+            const bottomY = player.y + player.height;
+
+            // Badan pesawat penembak
+            ctx.fillStyle = '#00f5d4';
+            ctx.beginPath();
+            ctx.moveTo(cx, topY);
+            ctx.lineTo(player.x + player.width, bottomY);
+            ctx.lineTo(cx, bottomY - 10);
+            ctx.lineTo(player.x, bottomY);
+            ctx.closePath();
+            ctx.fill();
+
+            // Kokpit tengah
+            ctx.fillStyle = '#3a86ff';
+            ctx.beginPath();
+            ctx.arc(cx, topY + 22, 7, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function gameLoop(timestamp) {
+            if (!isGameRunning) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Lukis bintang bergerak di latar belakang
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+            stars.forEach(star => {
+                star.y += star.speed;
+                if (star.y > canvas.height) star.y = 0;
+                ctx.fillRect(star.x, star.y, star.size, star.size);
+            });
+
+            // Gerak & lukis pemain
+            player.x += player.dx;
+            clampPlayerPosition();
+            drawPlayerShip();
+
+            // Jana huruf baharu mengikut tahap kesukaran
+            if (timestamp - lastSpawnTime > currentDifficulty.spawnInterval) {
+                spawnLetter();
+                lastSpawnTime = timestamp;
+            }
+
+            // Kemas kini & lukis peluru laser
+            for (let b = bullets.length - 1; b >= 0; b--) {
+                const bullet = bullets[b];
+                bullet.y -= bullet.speed;
+
+                ctx.fillStyle = '#ffd166';
+                ctx.shadowColor = '#ffd166';
+                ctx.shadowBlur = 10;
+                ctx.fillRect(bullet.x, bullet.y, bullet.width, bullet.height);
+                ctx.shadowBlur = 0;
+
+                if (bullet.y + bullet.height < 0) {
+                    bullets.splice(b, 1);
+                }
+            }
+
+            // Kemas kini & lukis huruf sasaran
+            for (let i = fallingLetters.length - 1; i >= 0; i--) {
+                const letter = fallingLetters[i];
+                letter.y += letter.speed;
+
+                // Lukis bulatan sasaran (warna seragam supaya murid mengecam huruf)
+                ctx.beginPath();
+                ctx.arc(letter.x, letter.y, letter.radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#1d3557';
+                ctx.fill();
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#4cc9f0';
+                ctx.stroke();
+
+                // Lukis huruf di tengah
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 24px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(letter.char, letter.x, letter.y);
+
+                // Semak pelanggaran peluru dengan huruf
+                let hitByBullet = false;
+                for (let b = bullets.length - 1; b >= 0; b--) {
+                    const bullet = bullets[b];
+                    const distX = Math.abs(letter.x - (bullet.x + bullet.width / 2));
+                    const distY = Math.abs(letter.y - (bullet.y + bullet.height / 2));
+
+                    if (distX < letter.radius + bullet.width / 2 && distY < letter.radius + bullet.height / 2) {
+                        hitByBullet = true;
+                        bullets.splice(b, 1);
+                        break;
+                    }
+                }
+
+                if (hitByBullet) {
+                    if (letter.isConsonant) {
+                        score += 500;
+                        createExplosion(letter.x, letter.y, '#06d6a0');
+                        showFeedback(`+500 (${letter.char} - Konsonan!)`, '#06d6a0');
+                        speakMalay(`${letter.char}`);
+                    } else {
+                        score -= 300;
+                        mistakes += 1;
+                        createExplosion(letter.x, letter.y, '#ef476f');
+                        showFeedback(`-300 (${letter.char} ialah Vokal!)`, '#ef476f');
+                        speakMalay(`Salah! ${letter.char} huruf vokal.`);
+                    }
+
+                    updateHUD();
+                    fallingLetters.splice(i, 1);
+
+                    if (mistakes >= MAX_MISTAKES) {
+                        triggerGameOver();
+                        return;
+                    }
+                    continue;
+                }
+
+                // Buang huruf jika melepasi bawah skrin
+                if (letter.y - letter.radius > canvas.height) {
+                    fallingLetters.splice(i, 1);
+                }
+            }
+
+            // Kemas kini & lukis kesan zarah letupan
+            for (let p = particles.length - 1; p >= 0; p--) {
+                const pt = particles[p];
+                pt.x += pt.dx;
+                pt.y += pt.dy;
+                pt.alpha -= 0.03;
+
+                if (pt.alpha <= 0) {
+                    particles.splice(p, 1);
+                    continue;
+                }
+
+                ctx.globalAlpha = pt.alpha;
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1.0;
+            }
+
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+    </script>
+</body>
+</html>
